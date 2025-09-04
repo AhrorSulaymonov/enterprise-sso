@@ -1,0 +1,29 @@
+{
+  "name": "enterprise-sso",
+  "version": "1.0.0",
+  "description": "Enterprise Single Sign-On System",
+  "private": true,
+  "scripts": {
+    "install:all": "npm run install:auth && npm run install:portal && npm run install:erp-backend && npm run install:erp-frontend",
+    "install:auth": "cd auth-server && npm install",
+    "install:portal": "cd sso-portal && npm install",
+    "install:erp-backend": "cd erp-backend && npm install",
+    "install:erp-frontend": "cd erp-frontend && npm install",
+    "dev:auth": "cd auth-server && npm run start:dev",
+    "dev:portal": "cd sso-portal && npm start",
+    "dev:erp-backend": "cd erp-backend && npm run start:dev",
+    "dev:erp-frontend": "cd erp-frontend && npm start",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "setup": "npm run docker:up && npm run install:all"
+  },
+  "keywords": [
+    "sso",
+    "authentication",
+    "enterprise",
+    "nestjs",
+    "react"
+  ],
+  "author": "Your Name",
+  "license": "MIT"
+}
