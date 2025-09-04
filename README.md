@@ -1,8 +1,8 @@
-# SATashkent - Single Sign-On (SSO) System
+# Enterprise - Single Sign-On (SSO) System
 
-🚀 Enterprise darajadagi **Single Sign-On** (SSO) tizimi. Bu loyiha bir nechta xizmatlarni yagona autentifikatsiya va avtorizatsiya mexanizmi orqali boshqarish uchun ishlab chiqilgan.
+🚀Enterprise-grade **Single Sign-On** (SSO) system. This project is designed to manage multiple services through a single authentication and authorization mechanism.
 
-## 📂 Loyihaning strukturasi
+## 📂 The structure of the project
 
 ```
 satashkent-sso/
@@ -14,16 +14,16 @@ satashkent-sso/
 └── package.json
 ```
 
-- **Auth Server**: JWT, Redis, PostgreSQL asosida login, session va permissions boshqaruvi
-- **SSO Portal**: Foydalanuvchilar uchun yagona kirish portali
-- **ERP Backend**: Studentlar, kurslar, o‘qituvchilarni boshqarish (NestJS)
-- **ERP Frontend**: React asosida ERP UI
-- **Redis**: Session va permissions cache
-- **PostgreSQL**: Asosiy ma’lumotlar bazasi
+- **Auth Server**: Login, session and permissions management based on JWT, Redis, PostgreSQL
+- **SSO Portal**: Single login portal for users
+- **ERP Backend**:Manage students, courses, teachers (NestJS)
+- **ERP Frontend**: ERP UI based on React
+- **Redis**: Session and permissions cache
+- **PostgreSQL**: Main database
 
 ---
 
-## 🛠️ Texnologiyalar
+## 🛠️ Technologies
 
 - **Backend**: NestJS, TypeORM, PostgreSQL, Redis
 - **Frontend**: React, React Router
@@ -32,28 +32,28 @@ satashkent-sso/
 
 ---
 
-## ⚙️ O‘rnatish
+## ⚙️ Installation
 
-### 1. Repozitoriyani klonlash
+### 1. Cloning a repository
 
 ```bash
-git clone https://github.com/MrYusufjon/satashkent-sso.git
+git clone https://github.com/AhrorSulaymonov/enterprise-sso.git
 cd satashkent-sso
 ```
 
-### 2. Dockerni ishga tushirish
+### 2. Run Docker
 
 ```bash
 npm run docker:up
 ```
 
-### 3. Barcha paketlarni o‘rnatish
+### 3. Install all packages
 
 ```bash
 npm run install:all
 ```
 
-### 4. Loyihani ishga tushirish
+### 4.Launch the project
 
 ```bash
 npm run dev:auth        # Auth Server (http://localhost:4000)
@@ -64,7 +64,7 @@ npm run dev:erp-frontend # ERP Frontend (http://localhost:5001)
 
 ---
 
-## 🔑 Default foydalanuvchilar
+## 🔑 Default users
 
 - **Super Admin**
 
@@ -79,7 +79,7 @@ npm run dev:erp-frontend # ERP Frontend (http://localhost:5001)
 
 ---
 
-## 🌐 URL manzillar
+## 🌐 URL addresses
 
 - Auth Server: http://localhost:4000/api
 - SSO Portal: http://localhost:3000
@@ -88,7 +88,7 @@ npm run dev:erp-frontend # ERP Frontend (http://localhost:5001)
 
 ---
 
-## 🔧 .env konfiguratsiya
+## 🔧 .env configuration
 
 ### Auth Server (`auth-server/.env`)
 
