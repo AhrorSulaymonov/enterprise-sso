@@ -3,14 +3,12 @@ import Redis from 'ioredis';
 
 interface PermissionData {
   userId: string;
-  roleId: string;
-  roleName: string;
-  permissions: {
-    auth?: Record<string, string[]>;
-    erp?: Record<string, string[]>;
-    crm?: Record<string, string[]>;
-    hrm?: Record<string, string[]>;
-  };
+  username: string;
+  permissions: Record<string, Record<string, string[]>>; // { erp: { student: ['get', 'create'] } }
+  roles?: Array<{
+    system: string;
+    name: string;
+  }>; 
 }
 
 @Injectable()
@@ -39,7 +37,7 @@ export class RedisService {
   // Service-specific permissions (for optimization)
   async setServicePermissions(
     sessionId: string,
-    service: 'auth' | 'erp' | 'crm' | 'hrm',
+    service: string,
     permissions: Record<string, string[]>,
     ttl: number = 1800,
   ): Promise<void> {
@@ -50,7 +48,7 @@ export class RedisService {
 
   async getServicePermissions(
     sessionId: string,
-    service: 'auth' | 'erp' | 'crm' | 'hrm',
+    service: string,
   ): Promise<Record<string, string[]> | null> {
     const key = `session:${sessionId}:service:${service}`;
     const data = await this.redis.get(key);
@@ -70,7 +68,6 @@ export class RedisService {
 
   // Invalidate all user sessions (when role changes)
   async invalidateUserSessions(userId: string): Promise<void> {
-    // Get all sessions for user
     const pattern = `session:*:permissions`;
     const keys = await this.redis.keys(pattern);
 

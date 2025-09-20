@@ -1,0 +1,46 @@
+// Colors
+$primary-color: #3182ce;
+$primary-dark: #2c5282;
+$primary-light: #ebf8ff;
+
+$success-color: #48bb78;
+$error-color: #e53e3e;
+$warning-color: #ed8936;
+$info-color: #4299e1;
+
+$text-dark: #1a202c;
+$text-gray: #718096;
+$text-light: #a0aec0;
+
+$bg-white: #ffffff;
+$bg-light: #f7fafc;
+$bg-gray: #edf2f7;
+
+$border-color: #e2e8f0;
+
+// Breakpoints
+$mobile: 480px;
+$tablet: 768px;
+$desktop: 1024px;
+$large-desktop: 1440px;
+
+// Spacing
+$spacing-xs: 4px;
+$spacing-sm: 8px;
+$spacing-md: 16px;
+$spacing-lg: 24px;
+$spacing-xl: 32px;
+$spacing-2xl: 48px;
+
+// Border radius
+$radius-sm: 4px;
+$radius-md: 6px;
+$radius-lg: 8px;
+$radius-xl: 12px;
+$radius-full: 50%;
+
+// Shadows
+$shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1);
+$shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+$shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+$shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.1);

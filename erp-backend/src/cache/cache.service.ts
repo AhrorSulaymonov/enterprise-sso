@@ -46,6 +46,7 @@ export class CacheService {
     if (fullData) {
       this.logger.debug(`L2 full cache hit for session ${sessionId}`);
       const parsed = JSON.parse(fullData);
+      // Yangi struktura: permissions.erp
       const erpPermissions = parsed.permissions?.erp || {};
 
       // Cache ERP-specific permissions
@@ -75,6 +76,17 @@ export class CacheService {
     this.localCache.set(cacheKey, permissions);
 
     this.logger.debug(`Cached ERP permissions for session ${sessionId}`);
+  }
+
+  // Clear session cache
+  async clearSessionCache(sessionId: string): Promise<void> {
+    const cacheKey = `erp:${sessionId}`;
+    this.localCache.delete(cacheKey);
+
+    const redisKey = `session:${sessionId}:service:erp`;
+    await this.redis.del(redisKey);
+
+    this.logger.debug(`Cleared cache for session ${sessionId}`);
   }
 
   getCacheStats() {

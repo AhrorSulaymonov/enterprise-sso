@@ -1,0 +1,156 @@
+@import '../../styles/variables';
+@import '../../styles/mixins';
+
+.login-container {
+    @include flex-center;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: $spacing-lg;
+
+    .login-card {
+        @include card;
+        width: 100%;
+        max-width: 440px;
+        padding: $spacing-2xl;
+
+        @include responsive(mobile) {
+            padding: $spacing-lg;
+        }
+    }
+
+    .login-header {
+        text-align: center;
+        margin-bottom: $spacing-xl;
+
+        .logo {
+            font-size: 48px;
+            margin-bottom: $spacing-md;
+        }
+
+        h1 {
+            font-size: 28px;
+            color: $text-dark;
+            margin-bottom: $spacing-sm;
+        }
+
+        p {
+            color: $text-gray;
+            font-size: 16px;
+        }
+
+        .redirect-info {
+            margin-top: $spacing-md;
+            padding: $spacing-md;
+            background: $bg-light;
+            border-radius: $radius-lg;
+            border-left: 4px solid $primary-color;
+            text-align: left;
+            font-size: 14px;
+
+            span {
+                color: $text-gray;
+                margin-right: $spacing-sm;
+            }
+
+            strong {
+                color: $text-dark;
+            }
+        }
+    }
+
+    .login-form {
+        .form-group {
+            margin-bottom: $spacing-lg;
+
+            label {
+                display: block;
+                margin-bottom: $spacing-sm;
+                font-weight: 600;
+                color: $text-dark;
+                font-size: 14px;
+            }
+
+            input {
+                width: 100%;
+                padding: 12px 16px;
+                border: 2px solid $border-color;
+                border-radius: $radius-lg;
+                font-size: 16px;
+                transition: all 0.2s ease;
+                background: $bg-white;
+
+                &:focus {
+                    outline: none;
+                    border-color: $primary-color;
+                    box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.1);
+                }
+
+                &:disabled {
+                    background: $bg-light;
+                    cursor: not-allowed;
+                    opacity: 0.7;
+                }
+
+                &::placeholder {
+                    color: $text-light;
+                }
+            }
+        }
+
+        .error-message {
+            background: rgba($error-color, 0.1);
+            color: $error-color;
+            padding: $spacing-md;
+            border-radius: $radius-lg;
+            margin-bottom: $spacing-lg;
+            font-size: 14px;
+            border: 1px solid rgba($error-color, 0.2);
+        }
+
+        .login-button {
+            @include button-base;
+            width: 100%;
+            background: $primary-color;
+            color: white;
+
+            &:hover:not(:disabled) {
+                background: $primary-dark;
+                transform: translateY(-1px);
+                box-shadow: $shadow-md;
+            }
+
+            &:active:not(:disabled) {
+                transform: translateY(0);
+            }
+        }
+    }
+
+    .test-accounts {
+        margin-top: $spacing-xl;
+        padding-top: $spacing-xl;
+        border-top: 1px solid $border-color;
+
+        h3 {
+            font-size: 14px;
+            color: $text-dark;
+            margin-bottom: $spacing-md;
+            font-weight: 600;
+        }
+
+        .account-info {
+            padding: $spacing-sm 0;
+            font-size: 13px;
+
+            .label {
+                color: $text-gray;
+                font-weight: 600;
+                margin-right: $spacing-sm;
+            }
+
+            .value {
+                color: $text-dark;
+                font-family: monospace;
+            }
+        }
+    }
+}

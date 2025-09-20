@@ -24,7 +24,7 @@ async function bootstrap() {
       'http://localhost:3001', // ERP Backend
       'http://localhost:5001', // ERP Frontend
     ],
-    credentials: true, // MUHIM!
+    credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
@@ -33,8 +33,8 @@ async function bootstrap() {
 
   // Seed initial data if needed
   const dataSource = app.get(DataSource);
-  const roleCount = await dataSource.getRepository('Role').count();
-  if (roleCount === 0) {
+  const systemCount = await dataSource.getRepository('System').count();
+  if (systemCount === 0) {
     await seedInitialData(dataSource);
   }
 

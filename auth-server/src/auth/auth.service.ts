@@ -6,10 +6,12 @@ import * as bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { User } from '../entities/user.entity';
 import { Session } from '../entities/session.entity';
+import { System } from '../entities/system.entity';
 import { RedisService } from '../redis/redis.service';
 import { LoginDto } from './dto/login.dto';
 
-interface System {
+export interface AccessibleSystem {
+  code: string;
   name: string;
   url: string;
   icon: string;
@@ -25,6 +27,8 @@ export class AuthService {
     private userRepository: Repository<User>,
     @InjectRepository(Session)
     private sessionRepository: Repository<Session>,
+    @InjectRepository(System)
+    private systemRepository: Repository<System>,
     private jwtService: JwtService,
     private redisService: RedisService,
   ) {}
@@ -32,14 +36,16 @@ export class AuthService {
   async login(loginDto: LoginDto, ipAddress: string, userAgent?: string) {
     const { username, password } = loginDto;
 
-    // Find user with role
-    const user = await this.userRepository.findOne({
-      where: [
-        { username, isActive: true },
-        { email: username, isActive: true },//loginuniqe
-      ],
-      relations: ['role'],
-    });
+    // Find user with roles and systems
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.roles', 'role')
+      .leftJoinAndSelect('role.system', 'system')
+      .where('(user.username = :username OR user.email = :username)', {
+        username,
+      })
+      .andWhere('user.isActive = :isActive', { isActive: true })
+      .getOne();
 
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
@@ -51,16 +57,24 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    // Check if user has any roles
+    if (!user.roles || user.roles.length === 0) {
+      this.logger.warn(`User ${user.username} has no roles assigned`);
+      throw new UnauthorizedException('No roles assigned to user');
+    }
+
     // Generate session ID
     const sessionId = uuidv4();
 
-    // Create MINIMAL JWT
+    // Aggregate permissions by system
+    const aggregatedPermissions = this.aggregateUserPermissions(user.roles);
+
+    // Create minimal JWT
     const accessToken = this.jwtService.sign(
       {
         sub: user.id,
         username: user.username,
         sid: sessionId,
-        role: user.role.name,
       },
       { expiresIn: process.env.JWT_EXPIRES_IN || '30m' },
     );
@@ -74,24 +88,26 @@ export class AuthService {
       { expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || '7d' },
     );
 
-    // Store full permissions in Redis
+    // Store permissions in Redis
     await this.redisService.setUserPermissions(sessionId, {
       userId: user.id,
-      roleId: user.role.id,
-      roleName: user.role.name,
-      permissions: user.role.permissions,
+      username: user.username,
+      permissions: aggregatedPermissions,
+      roles: user.roles.map((role) => ({
+        system: role.system.code,
+        name: role.name,
+      })),
     });
 
-    // Also cache service-specific permissions
-    const services = ['auth', 'erp', 'crm', 'hrm'] as const;
-    for (const service of services) {
-      if (user.role.permissions[service]) {
-        await this.redisService.setServicePermissions(
-          sessionId,
-          service,
-          user.role.permissions[service],
-        );
-      }
+    // Cache system-specific permissions
+    for (const [systemCode, permissions] of Object.entries(
+      aggregatedPermissions,
+    )) {
+      await this.redisService.setServicePermissions(
+        sessionId,
+        systemCode,
+        permissions as Record<string, string[]>,
+      );
     }
 
     // Save session to database
@@ -105,6 +121,7 @@ export class AuthService {
       ipAddress,
       userAgent,
       expiresAt,
+      isActive: true,
     });
 
     // Update last login
@@ -114,87 +131,104 @@ export class AuthService {
       `User ${user.username} logged in with session ${sessionId}`,
     );
 
-    // Get accessible systems for user
-    const accessibleSystems = this.getAccessibleSystems(user.role.permissions);
+    // Get accessible systems
+    const accessibleSystems = await this.getAccessibleSystems(user.roles);
 
-    return {
+    const result = {
       user: {
         id: user.id,
         username: user.username,
         email: user.email,
         fullName: user.fullName,
-        role: {
-          name: user.role.name,
-          permissions: user.role.permissions, // MUHIM: permissions qaytarish
-        },
+        roles: user.roles.map((role) => ({
+          system: role.system.code,
+          name: role.name,
+          permissions: role.permissions,
+        })),
+        permissions: aggregatedPermissions,
         systems: accessibleSystems,
       },
       accessToken,
       refreshToken,
       sessionId,
     };
+
+    return result;
   }
 
-  private getAccessibleSystems(permissions: any) {
-    const systems: System[] = [];
+  private aggregateUserPermissions(
+    roles: any[],
+  ): Record<string, Record<string, string[]>> {
+    const aggregated: Record<string, Record<string, string[]>> = {};
 
-    if (permissions.erp && Object.keys(permissions.erp).length > 0) {
-      systems.push({
-        name: 'ERP',
-        url: 'http://localhost:5001',
-        icon: '📊',
-        description: 'Enterprise Resource Planning',
-      });
+    for (const role of roles) {
+      const systemCode = role.system.code;
+
+      if (!aggregated[systemCode]) {
+        aggregated[systemCode] = {};
+      }
+
+      // Merge permissions for this system
+      for (const [resource, actions] of Object.entries(role.permissions)) {
+        if (!aggregated[systemCode][resource]) {
+          aggregated[systemCode][resource] = [];
+        }
+
+        const existingActions = aggregated[systemCode][resource];
+        const newActions = (actions as string[]).filter(
+          (action) => !existingActions.includes(action),
+        );
+        existingActions.push(...newActions);
+      }
     }
 
-    if (permissions.crm && Object.keys(permissions.crm).length > 0) {
-      systems.push({
-        name: 'CRM',
-        url: 'http://localhost:5002',
-        icon: '👥',
-        description: 'Customer Relationship Management',
-      });
-    }
+    return aggregated;
+  }
 
-    if (permissions.hrm && Object.keys(permissions.hrm).length > 0) {
-      systems.push({
-        name: 'HRM',
-        url: 'http://localhost:5003',
-        icon: '👨‍💼',
-        description: 'Human Resource Management',
-      });
-    }
+  private async getAccessibleSystems(
+    roles: any[],
+  ): Promise<AccessibleSystem[]> {
+    const systemCodes = [...new Set(roles.map((role) => role.system.code))];
 
-    return systems;
+    const systems = await this.systemRepository.find({
+      where: systemCodes.map((code) => ({ code, isActive: true })),
+    });
+
+    return systems.map((system) => ({
+      code: system.code,
+      name: system.name,
+      url: system.url,
+      icon: system.icon,
+      description: system.description,
+    }));
   }
 
   async validateToken(token: string) {
     try {
       const payload = this.jwtService.verify(token);
-
-      // Get permissions from Redis
-      const permissions = await this.redisService.getUserPermissions(
+      const cachedData = await this.redisService.getUserPermissions(
         payload.sid,
       );
 
-      if (!permissions) {
-        // If not in cache, fetch from DB and re-cache
+      if (!cachedData) {
         const user = await this.userRepository.findOne({
           where: { id: payload.sub, isActive: true },
-          relations: ['role'],
+          relations: ['roles', 'roles.system'],
         });
 
         if (!user) {
           return null;
         }
 
-        // Re-cache permissions
+        const aggregatedPermissions = this.aggregateUserPermissions(user.roles);
+
         await this.redisService.setUserPermissions(payload.sid, {
           userId: user.id,
-          roleId: user.role.id,
-          roleName: user.role.name,
-          permissions: user.role.permissions,
+          username: user.username,
+          permissions: aggregatedPermissions,
         });
+
+        const accessibleSystems = await this.getAccessibleSystems(user.roles);
 
         return {
           id: user.id,
@@ -202,26 +236,56 @@ export class AuthService {
           email: user.email,
           fullName: user.fullName,
           sessionId: payload.sid,
-          role: {
-            name: user.role.name,
-            permissions: user.role.permissions,
-          },
+          roles: user.roles.map((role) => ({
+            system: role.system.code,
+            name: role.name,
+            permissions: role.permissions,
+          })),
+          permissions: aggregatedPermissions,
+          systems: accessibleSystems,
         };
       }
 
+      const systems = await this.getSystemsFromPermissions(
+        cachedData.permissions,
+      );
+
       return {
-        id: permissions.userId,
-        username: payload.username,
+        id: cachedData.userId,
+        username: cachedData.username,
         sessionId: payload.sid,
-        role: {
-          name: permissions.roleName,
-          permissions: permissions.permissions,
-        },
+        permissions: cachedData.permissions,
+        roles: cachedData.roles || [],
+        systems: systems,
       };
     } catch (error) {
       this.logger.error('Token validation failed:', error.message);
       return null;
     }
+  }
+
+  private async getSystemsFromPermissions(
+    permissions: Record<string, Record<string, string[]>>,
+  ): Promise<AccessibleSystem[]> {
+    const systemCodes = Object.keys(permissions);
+
+    if (systemCodes.length === 0) {
+      return [];
+    }
+
+    const systems = await this.systemRepository
+      .createQueryBuilder('system')
+      .where('system.code IN (:...codes)', { codes: systemCodes })
+      .andWhere('system.isActive = :isActive', { isActive: true })
+      .getMany();
+
+    return systems.map((system) => ({
+      code: system.code,
+      name: system.name,
+      url: system.url,
+      icon: system.icon,
+      description: system.description,
+    }));
   }
 
   async refreshToken(refreshToken: string, ipAddress: string) {
@@ -246,7 +310,7 @@ export class AuthService {
 
       const user = await this.userRepository.findOne({
         where: { id: payload.sub, isActive: true },
-        relations: ['role'],
+        relations: ['roles', 'roles.system'],
       });
 
       if (!user) {
@@ -256,15 +320,17 @@ export class AuthService {
       // Generate new session ID
       const newSessionId = uuidv4();
 
+      // Aggregate permissions
+      const aggregatedPermissions = this.aggregateUserPermissions(user.roles);
+
       // Create new tokens
       const newAccessToken = this.jwtService.sign(
         {
           sub: user.id,
           username: user.username,
           sid: newSessionId,
-          role: user.role.name,
         },
-        { expiresIn: process.env.JWT_EXPIRES_IN || '30m' },
+        { expiresIn: process.env.JWT_EXPIRES_IN },
       );
 
       const newRefreshToken = this.jwtService.sign(
@@ -273,15 +339,14 @@ export class AuthService {
           type: 'refresh',
           sid: newSessionId,
         },
-        { expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || '7d' },
+        { expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN },
       );
 
       // Store new permissions in Redis
       await this.redisService.setUserPermissions(newSessionId, {
         userId: user.id,
-        roleId: user.role.id,
-        roleName: user.role.name,
-        permissions: user.role.permissions,
+        username: user.username,
+        permissions: aggregatedPermissions,
       });
 
       // Invalidate old session
@@ -298,11 +363,10 @@ export class AuthService {
         refreshToken: newRefreshToken,
         ipAddress,
         expiresAt,
+        isActive: true,
       });
 
-      const accessibleSystems = this.getAccessibleSystems(
-        user.role.permissions,
-      );
+      const accessibleSystems = await this.getAccessibleSystems(user.roles);
 
       return {
         accessToken: newAccessToken,
@@ -313,7 +377,6 @@ export class AuthService {
           username: user.username,
           email: user.email,
           fullName: user.fullName,
-          role: user.role.name,
           systems: accessibleSystems,
         },
       };
@@ -335,7 +398,6 @@ export class AuthService {
     this.logger.log(`Session ${sessionId} logged out`);
   }
 
-  // AuthService class'ga qo'shish
   decodeToken(token: string): any {
     try {
       return this.jwtService.decode(token);

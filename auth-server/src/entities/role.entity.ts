@@ -1,36 +1,31 @@
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-} from 'typeorm';
+import { Entity, Column, ManyToOne, ManyToMany, JoinColumn } from 'typeorm';
+import { BaseEntity } from './base.entity';
+import { System } from './system.entity';
+import { User } from './user.entity';
 
 @Entity('roles')
-export class Role {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
-
-  @Column({ unique: true })
+export class Role extends BaseEntity {
+  @Column()
   name: string;
 
   @Column({ nullable: true })
   description: string;
 
+  @Column()
+  systemId: string;
+
+  @ManyToOne(() => System, (system) => system.roles, {
+    eager: true,
+  })
+  @JoinColumn({ name: 'systemId' })
+  system: System;
+
   @Column('jsonb')
-  permissions: {
-    auth?: Record<string, string[]>;
-    erp?: Record<string, string[]>;
-    crm?: Record<string, string[]>;
-    hrm?: Record<string, string[]>;
-  };
+  permissions: Record<string, string[]>;
 
   @Column({ default: true })
   isActive: boolean;
 
-  @CreateDateColumn()
-  createdAt: Date;
-
-  @UpdateDateColumn()
-  updatedAt: Date;
+  @ManyToMany(() => User, (user) => user.roles)
+  users: User[];
 }

@@ -1,21 +1,15 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtService } from '@nestjs/jwt';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { User } from '../entities/user.entity';
 import { Session } from '../entities/session.entity';
+import { System } from '../entities/system.entity';
+import { Role } from '../entities/role.entity';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([User, Session]),
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || 'secret',
-      signOptions: {
-        expiresIn: '30m',
-      },
-    }),
-  ],
+  imports: [TypeOrmModule.forFeature([User, Session, System, Role])],
   controllers: [AuthController],
   providers: [AuthService],
   exports: [AuthService],

@@ -34,22 +34,20 @@ export class JwtAuthGuard implements CanActivate {
       const payload = this.jwtService.verify(token);
 
       // Get permissions from Redis
-      const permissions = await this.redisService.getUserPermissions(
+      const cachedData = await this.redisService.getUserPermissions(
         payload.sid,
       );
 
-      if (!permissions) {
+      if (!cachedData) {
         throw new UnauthorizedException('Session not found');
       }
 
       request.user = {
-        id: permissions.userId,
-        username: payload.username,
+        id: cachedData.userId,
+        username: cachedData.username || payload.username,
         sessionId: payload.sid,
-        role: {
-          name: permissions.roleName,
-          permissions: permissions.permissions,
-        },
+        permissions: cachedData.permissions,
+        roles: cachedData.roles || [],
       };
 
       return true;

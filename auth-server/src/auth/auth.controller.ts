@@ -9,15 +9,22 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
+import { ConfigService } from '@nestjs/config';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  private readonly logger = new Logger(AuthController.name);
+
+  constructor(
+    private authService: AuthService,
+    private configService: ConfigService,
+  ) {}
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
@@ -30,15 +37,16 @@ export class AuthController {
     const ipAddress = req.ip || '127.0.0.1';
     const userAgent = req.get('User-Agent');
 
+    this.logger.log(`Login attempt for user: ${loginDto.username}`);
+
     const result = await this.authService.login(loginDto, ipAddress, userAgent);
 
-    // MUHIM: Cookie'lar uchun to'g'ri sozlamalar
     const cookieOptions = {
       httpOnly: true,
-      secure: false, // Development uchun false
+      secure: this.configService.get('NODE_ENV') === 'production',
       sameSite: 'lax' as const,
-      path: '/', // Barcha path'lar uchun
-      domain: 'localhost', // Explicit domain
+      path: '/',
+      domain: this.configService.get('COOKIE_DOMAIN', 'localhost'),
       maxAge: 30 * 60 * 1000, // 30 minutes
     };
 
@@ -48,7 +56,8 @@ export class AuthController {
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
-    // Return JSON response
+    this.logger.log(`User ${loginDto.username} logged in successfully`);
+
     return res.json({
       success: true,
       user: result.user,
@@ -59,10 +68,6 @@ export class AuthController {
 
   @Get('validate')
   async validate(@Req() req: Request) {
-    console.log('=== VALIDATE REQUEST ===');
-    console.log('Cookies:', req.cookies);
-    console.log('Headers:', req.headers);
-
     let token = req.cookies?.access_token;
 
     if (!token) {
@@ -73,13 +78,12 @@ export class AuthController {
     }
 
     if (!token) {
-      console.log('No token found');
       return { valid: false };
     }
 
     const user = await this.authService.validateToken(token);
 
-    console.log('Validation result:', !!user);
+  
 
     return {
       valid: !!user,
@@ -90,9 +94,6 @@ export class AuthController {
   @Get('me')
   @UseGuards(JwtAuthGuard)
   getProfile(@Req() req: any) {
-    console.log('=== ME REQUEST ===');
-    console.log('User:', req.user);
-
     return {
       user: req.user,
     };
@@ -101,28 +102,25 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(@Req() req: Request, @Res() res: Response) {
-    console.log('=== LOGOUT REQUEST ===');
-
-    // Get session ID from token
     let token = req.cookies?.access_token;
     if (token) {
       try {
         const decoded: any = this.authService.decodeToken(token);
         if (decoded?.sid) {
           await this.authService.logout(decoded.sid);
+          this.logger.log(`Session ${decoded.sid} logged out`);
         }
       } catch (error) {
-        console.error('Error decoding token:', error);
+        this.logger.error('Error decoding token during logout:', error);
       }
     }
 
-    // Clear ALL cookies properly
     const clearOptions = {
       httpOnly: true,
-      secure: false,
+      secure: this.configService.get('NODE_ENV') === 'production',
       sameSite: 'lax' as const,
       path: '/',
-      domain: 'localhost',
+      domain: this.configService.get('COOKIE_DOMAIN', 'localhost'),
     };
 
     res.clearCookie('access_token', clearOptions);
@@ -152,10 +150,10 @@ export class AuthController {
 
       const cookieOptions = {
         httpOnly: true,
-        secure: false,
+        secure: this.configService.get('NODE_ENV') === 'production',
         sameSite: 'lax' as const,
         path: '/',
-        domain: 'localhost',
+        domain: this.configService.get('COOKIE_DOMAIN', 'localhost'),
         maxAge: 30 * 60 * 1000,
       };
 
@@ -171,6 +169,7 @@ export class AuthController {
         sessionId: result.sessionId,
       });
     } catch (error) {
+      this.logger.error('Refresh token error:', error);
       return res.status(401).json({
         success: false,
         message: 'Invalid refresh token',

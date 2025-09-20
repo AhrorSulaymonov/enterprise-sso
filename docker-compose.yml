@@ -4,15 +4,17 @@ services:
     image: redis:7-alpine
     container_name: sso-redis
     ports:
-      - "127.0.0.1:6379:6379" # Faqat localhost'dan
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis-data:/data
     command: >
       redis-server 
       --appendonly yes
-      --requirepass StrongRedisPassword123
+      --requirepass ${REDIS_PASSWORD}
       --bind 0.0.0.0
       --protected-mode yes
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
     networks:
       - sso-network
     restart: unless-stopped

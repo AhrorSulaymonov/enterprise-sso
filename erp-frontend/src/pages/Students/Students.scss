@@ -1,0 +1,45 @@
+@import '../../styles/variables';
+@import '../../styles/mixins';
+
+.students-page {
+    .page-header {
+        margin-bottom: $spacing-xl;
+
+        h1 {
+            font-size: 2rem;
+            color: $text-dark;
+            margin-bottom: $spacing-sm;
+        }
+
+        p {
+            color: $text-gray;
+        }
+    }
+
+    .students-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: $spacing-lg;
+
+        .student-card {
+            @include card;
+
+            h3 {
+                color: $text-dark;
+                margin-bottom: $spacing-sm;
+            }
+
+            p {
+                color: $text-gray;
+                font-size: 14px;
+            }
+        }
+    }
+}
+
+.no-permission,
+.loading-state {
+    text-align: center;
+    padding: $spacing-2xl;
+    color: $text-gray;
+}

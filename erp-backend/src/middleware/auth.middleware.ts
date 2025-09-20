@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
 import { HttpService } from '@nestjs/axios';
+import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { CacheService } from '../cache/cache.service';
 import * as jwt from 'jsonwebtoken';
@@ -14,10 +15,7 @@ export interface AuthUser {
   id: string;
   username: string;
   sessionId: string;
-  role: {
-    name: string;
-    permissions: Record<string, string[]>;
-  };
+  erpPermissions: Record<string, string[]>;
 }
 
 export interface AuthRequest extends Request {
@@ -27,11 +25,15 @@ export interface AuthRequest extends Request {
 @Injectable()
 export class AuthMiddleware implements NestMiddleware {
   private readonly logger = new Logger(AuthMiddleware.name);
+  private readonly authServerUrl: string;
 
   constructor(
     private readonly httpService: HttpService,
     private readonly cacheService: CacheService,
-  ) {}
+    private readonly configService: ConfigService,
+  ) {
+    this.authServerUrl = this.configService.getOrThrow('AUTH_SERVER_URL');
+  }
 
   async use(req: AuthRequest, res: Response, next: NextFunction) {
     try {
@@ -66,9 +68,7 @@ export class AuthMiddleware implements NestMiddleware {
           `Cache miss for session ${sessionId}, calling auth server`,
         );
 
-        const authServerUrl =
-          process.env.AUTH_SERVER_URL || 'http://localhost:4000';
-        const validateUrl = `${authServerUrl}/api/auth/validate`;
+        const validateUrl = `${this.authServerUrl}/api/auth/validate`;
 
         const response = await firstValueFrom(
           this.httpService.get(validateUrl, {
@@ -81,14 +81,22 @@ export class AuthMiddleware implements NestMiddleware {
           throw new UnauthorizedException('Invalid token');
         }
 
-        // Extract ERP permissions
-        erpPermissions = response.data.user.role.permissions.erp || {};
+        // Extract ERP permissions from new structure
+        erpPermissions = response.data.user.permissions?.erp || {};
+
+        if (!erpPermissions) {
+          throw new UnauthorizedException(
+            'Authentication failed unexpectedly.',
+          );
+        }
+
+        // Check if user has any ERP permissions
+        if (Object.keys(erpPermissions).length === 0) {
+          throw new UnauthorizedException('No ERP access');
+        }
 
         // Cache ERP permissions
-        await this.cacheService.setERPPermissions(
-          sessionId,
-          erpPermissions || {},
-        );
+        await this.cacheService.setERPPermissions(sessionId, erpPermissions);
       }
 
       // Attach user to request
@@ -96,15 +104,22 @@ export class AuthMiddleware implements NestMiddleware {
         id: decoded.sub,
         username: decoded.username,
         sessionId: sessionId,
-        role: {
-          name: decoded.role,
-          permissions: erpPermissions || {},
-        },
+        erpPermissions: erpPermissions,
       };
+
+      // Set user context for auditing
+      if (req.body) {
+        req.body.updatedBy = decoded.sub;
+      }
 
       next();
     } catch (error) {
       this.logger.error('Auth middleware error:', error.message);
+
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+
       throw new UnauthorizedException('Authentication failed');
     }
   }

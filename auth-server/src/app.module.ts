@@ -1,12 +1,13 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { RedisModule } from './redis/redis.module';
 import { AuthModule } from './auth/auth.module';
 import { User } from './entities/user.entity';
 import { Role } from './entities/role.entity';
 import { Session } from './entities/session.entity';
+import { System } from './entities/system.entity';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 @Module({
@@ -14,19 +15,26 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
-    TypeOrmModule.forRoot({
-      type: 'postgres',
-      url: process.env.DATABASE_URL,
-      entities: [User, Role, Session],
-      synchronize: process.env.NODE_ENV !== 'production',
-      // logging: process.env.NODE_ENV === 'development',
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService) => ({
+        type: 'postgres',
+        url: configService.get('DATABASE_URL'),
+        entities: [User, Role, Session, System],
+        synchronize: configService.get('NODE_ENV') !== 'production',
+      }),
+      inject: [ConfigService],
     }),
-    TypeOrmModule.forFeature([User, Role, Session]),
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || 'secret',
-      signOptions: {
-        expiresIn: '30m',
-      },
+    TypeOrmModule.forFeature([User, Role, Session, System]),
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService) => ({
+        secret: configService.getOrThrow('JWT_SECRET'),
+        signOptions: {
+          expiresIn: configService.get('JWT_EXPIRES_IN', '30m'),
+        },
+      }),
+      inject: [ConfigService],
       global: true,
     }),
     RedisModule,
